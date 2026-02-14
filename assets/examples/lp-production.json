@@ -1,0 +1,109 @@
+{
+  "$schema": "../ir-schema.json",
+  "version": "0.2.0",
+  "problem_type": "optimization",
+  "sense": "max",
+  "sets": {
+    "P": {
+      "elements": ["A", "B"],
+      "description": "Product types"
+    }
+  },
+  "parameters": {
+    "c": {
+      "index": ["P"],
+      "values": {"A": 40, "B": 30},
+      "description": "Profit per unit of each product ($/unit)"
+    },
+    "a": {
+      "index": ["P"],
+      "values": {"A": 2, "B": 1},
+      "description": "Machine hours required per unit"
+    },
+    "b": {
+      "index": ["P"],
+      "values": {"A": 1, "B": 2},
+      "description": "Raw material consumption per unit"
+    },
+    "T": {
+      "values": 100,
+      "description": "Daily machine hours capacity (hours)"
+    },
+    "M": {
+      "values": 80,
+      "description": "Daily raw material capacity (units)"
+    }
+  },
+  "variables": [
+    {
+      "name": "x",
+      "index": ["P"],
+      "domain": "Nonnegative",
+      "vartype": "Integer",
+      "description": "Daily production quantity of each product"
+    }
+  ],
+  "objective": {
+    "expr_ast": {
+      "op": "sum",
+      "index": {"sym": "i", "set": "P"},
+      "body": {
+        "op": "*",
+        "args": [
+          {"param": "c", "index": ["i"]},
+          {"var": "x", "index": ["i"]}
+        ]
+      }
+    },
+    "meaning": "Maximize total profit = sum(c[i] * x[i])"
+  },
+  "constraints": [
+    {
+      "name": "machine",
+      "expr_ast": {
+        "op": "<=",
+        "lhs": {
+          "op": "sum",
+          "index": {"sym": "i", "set": "P"},
+          "body": {
+            "op": "*",
+            "args": [
+              {"param": "a", "index": ["i"]},
+              {"var": "x", "index": ["i"]}
+            ]
+          }
+        },
+        "rhs": {"param": "T"}
+      },
+      "meaning": "Machine hours constraint: sum(a[i] * x[i]) <= T"
+    },
+    {
+      "name": "material",
+      "expr_ast": {
+        "op": "<=",
+        "lhs": {
+          "op": "sum",
+          "index": {"sym": "i", "set": "P"},
+          "body": {
+            "op": "*",
+            "args": [
+              {"param": "b", "index": ["i"]},
+              {"var": "x", "index": ["i"]}
+            ]
+          }
+        },
+        "rhs": {"param": "M"}
+      },
+      "meaning": "Material constraint: sum(b[i] * x[i]) <= M"
+    }
+  ],
+  "assumptions": [
+    "Production quantities are non-negative integers (explicitly required by user)",
+    "All parameter values are from user-provided table, no assumptions needed"
+  ],
+  "missing_info": [],
+  "solver_hints": {
+    "preferred": "highs",
+    "time_limit_sec": 30
+  }
+}

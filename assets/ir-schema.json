@@ -1,0 +1,286 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://optllm.dev/ir-schema.json",
+  "title": "Optimization IR Schema (MVP2)",
+  "type": "object",
+  "required": ["version", "problem_type", "sense", "variables", "objective", "constraints"],
+  "properties": {
+    "question": {
+      "type": "string",
+      "description": "Original user question / problem statement (may be lightly edited for clarity while preserving all data)"
+    },
+    "$schema": { "type": "string" },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the IR format"
+    },
+    "problem_type": {
+      "enum": ["optimization"],
+      "description": "Problem category (MVP1 only supports optimization)"
+    },
+    "sense": {
+      "enum": ["min", "max"],
+      "description": "Optimization direction"
+    },
+    "sets": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/SetDef" },
+      "default": {}
+    },
+    "parameters": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/ParamDef" },
+      "default": {}
+    },
+    "variables": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/VarDef" },
+      "minItems": 1
+    },
+    "objective": { "$ref": "#/definitions/ObjectiveDef" },
+    "constraints": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/ConstraintDef" },
+      "default": []
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "missing_info": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/MissingInfo" },
+      "default": []
+    },
+    "solver_hints": { "$ref": "#/definitions/SolverHints" }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "SetDef": {
+      "type": "object",
+      "required": ["elements"],
+      "properties": {
+        "elements": {
+          "type": "array",
+          "items": { "type": ["string", "integer"] },
+          "uniqueItems": true
+        },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "ParamDef": {
+      "type": "object",
+      "required": ["values"],
+      "properties": {
+        "index": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "values": {
+          "oneOf": [
+            { "type": "number" },
+            { "type": "object" },
+            { "type": "array" }
+          ]
+        },
+        "unit": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "VarDef": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "index": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "domain": {
+          "enum": ["Reals", "Nonnegative", "Nonpositive", "ZeroOne", "Integer"],
+          "default": "Reals"
+        },
+        "vartype": {
+          "enum": ["Continuous", "Integer", "Binary"],
+          "default": "Continuous"
+        },
+        "lower": { "type": "number" },
+        "upper": { "type": "number" },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "ExprAST": {
+      "oneOf": [
+        { "$ref": "#/definitions/ConstExpr" },
+        { "$ref": "#/definitions/VarExpr" },
+        { "$ref": "#/definitions/ParamExpr" },
+        { "$ref": "#/definitions/BinaryOpExpr" },
+        { "$ref": "#/definitions/UnaryOpExpr" },
+        { "$ref": "#/definitions/SumExpr" },
+        { "$ref": "#/definitions/CompareExpr" }
+      ]
+    },
+    "ConstExpr": {
+      "type": "object",
+      "required": ["const"],
+      "properties": {
+        "const": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "VarExpr": {
+      "type": "object",
+      "required": ["var"],
+      "properties": {
+        "var": { "type": "string" },
+        "index": {
+          "type": "array",
+          "items": { "type": ["string", "integer"] },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+    "ParamExpr": {
+      "type": "object",
+      "required": ["param"],
+      "properties": {
+        "param": { "type": "string" },
+        "index": {
+          "type": "array",
+          "items": { "type": ["string", "integer"] },
+          "default": []
+        }
+      },
+      "additionalProperties": false
+    },
+    "BinaryOpExpr": {
+      "type": "object",
+      "required": ["op", "args"],
+      "properties": {
+        "op": { "enum": ["+", "-", "*", "/"] },
+        "args": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ExprAST" },
+          "minItems": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "UnaryOpExpr": {
+      "type": "object",
+      "required": ["op", "arg"],
+      "properties": {
+        "op": { "enum": ["-"] },
+        "arg": { "$ref": "#/definitions/ExprAST" }
+      },
+      "additionalProperties": false,
+      "description": "Unary negation: -x"
+    },
+    "IndexSpec": {
+      "type": "object",
+      "required": ["sym", "set"],
+      "properties": {
+        "sym": { "type": "string" },
+        "set": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "SumExpr": {
+      "type": "object",
+      "required": ["op", "index", "body"],
+      "properties": {
+        "op": { "const": "sum" },
+        "index": {
+          "oneOf": [
+            { "$ref": "#/definitions/IndexSpec" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/definitions/IndexSpec" },
+              "minItems": 1,
+              "description": "Nested sum: sum_i sum_j"
+            }
+          ]
+        },
+        "body": { "$ref": "#/definitions/ExprAST" }
+      },
+      "additionalProperties": false
+    },
+    "CompareExpr": {
+      "type": "object",
+      "required": ["op", "lhs", "rhs"],
+      "properties": {
+        "op": { "enum": ["<=", ">=", "=="] },
+        "lhs": { "$ref": "#/definitions/ExprAST" },
+        "rhs": { "$ref": "#/definitions/ExprAST" }
+      },
+      "additionalProperties": false
+    },
+    "ObjectiveDef": {
+      "type": "object",
+      "required": ["expr_ast"],
+      "properties": {
+        "expr_ast": { "$ref": "#/definitions/ExprAST" },
+        "meaning": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "ConstraintDef": {
+      "type": "object",
+      "required": ["name", "expr_ast"],
+      "properties": {
+        "name": { "type": "string" },
+        "expr_ast": { "$ref": "#/definitions/ExprAST" },
+        "meaning": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "MissingInfo": {
+      "type": "object",
+      "required": ["field", "question"],
+      "properties": {
+        "field": { "type": "string" },
+        "question": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "SolverHints": {
+      "type": "object",
+      "properties": {
+        "preferred": {
+          "enum": ["highs"],
+          "default": "highs"
+        },
+        "time_limit_sec": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "default": 60
+        },
+        "mip_gap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "binding_tolerance": {
+          "type": "number",
+          "minimum": 1e-12,
+          "maximum": 1,
+          "default": 1e-6
+        }
+      },
+      "additionalProperties": false,
+      "default": {}
+    }
+  }
+}

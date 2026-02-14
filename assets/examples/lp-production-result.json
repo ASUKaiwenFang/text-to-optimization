@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "termination_status": "OPTIMAL",
+  "primal_status": "FEASIBLE_POINT",
+  "dual_status": "NO_SOLUTION",
+  "objective_value": 2200.0,
+  "variables": {
+    "x[A]": 40.0,
+    "x[B]": 20.0
+  },
+  "constraint_info": {
+    "machine": {
+      "value": 100.0,
+      "rhs": 100.0,
+      "slack": 0.0,
+      "is_binding": true
+    },
+    "material": {
+      "value": 80.0,
+      "rhs": 80.0,
+      "slack": 0.0,
+      "is_binding": true
+    }
+  },
+  "constraint_duals": null,
+  "diagnostics": null,
+  "notes": [
+    "Solved with HiGHS",
+    "Dual values unavailable for this model/solver status"
+  ]
+}
